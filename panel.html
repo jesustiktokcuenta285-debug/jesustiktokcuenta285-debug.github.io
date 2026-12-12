@@ -67,7 +67,7 @@ $('keyBtn').onclick=async()=>{key=$('key').value.trim();localStorage.setItem('pa
   try{await api('/sched/accounts');show();start();}catch(e){$('keyMsg').innerHTML='<span class="err">'+e.message+'</span>';}};
 $('forget').onclick=e=>{e.preventDefault();localStorage.removeItem('panel_key');location.reload();};
 async function loadAccounts(){
-  const d=await api('/sched/accounts');gid=d.google_client_id;
+  const d=await api('/sched/accounts');gid=d.google_client_id||'309091196188-utc29u59lkq3iog82rou2dc26d19qogj.apps.googleusercontent.com';
   const have={};(d.accounts||[]).forEach(a=>have[a.network]=a);
   $('accounts').innerHTML='';
   ['tiktok','facebook','youtube'].forEach(n=>{
