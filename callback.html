@@ -13,6 +13,7 @@ nav a{margin-right:16px;font-weight:600;color:#c2185b}h1{margin:0}footer{margin-
   const q=new URLSearchParams(location.search), m=document.getElementById('msg');
   if(q.get('error')){m.textContent='TikTok login was cancelled.';return;}
   if(!q.get('code')||q.get('state')!==sessionStorage.getItem('tt_state')){m.textContent='Something went wrong. Please try again from the app page.';return;}
+  if(sessionStorage.getItem('tt_for_panel')){sessionStorage.removeItem('tt_for_panel');sessionStorage.removeItem('tt_state');location.replace('panel.html?tt_code='+encodeURIComponent(q.get('code')));return;}
   try{
     const r=await fetch(SERVER+'/auth/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:q.get('code')})});
     const d=await r.json();

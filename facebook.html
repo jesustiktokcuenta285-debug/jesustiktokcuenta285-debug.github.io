@@ -135,5 +135,6 @@ async function poll(id,t,n){
   }catch(e){}
   setTimeout(()=>poll(id,t,n+1),5000);
 }
-readHash();loadPages();
+readHash();
+if(sessionStorage.getItem('fb_for_panel')){sessionStorage.removeItem('fb_for_panel');location.replace('panel.html#fb');}else{loadPages();}
 </script></body></html>

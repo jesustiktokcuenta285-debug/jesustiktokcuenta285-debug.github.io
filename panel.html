@@ -1,0 +1,146 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Automatización con J - Panel</title><meta name="robots" content="noindex"><style>body{font-family:system-ui,Segoe UI,Roboto,sans-serif;max-width:760px;margin:0 auto;padding:24px;line-height:1.6;color:#16161d;background:#fafafa}
+header{display:flex;align-items:center;gap:14px}header img{width:64px;height:64px;border-radius:14px}
+nav a{margin-right:16px;font-weight:600;color:#c2185b}h1{margin:0}footer{margin-top:48px;font-size:14px;color:#555}
+.card{background:#fff;border:1px solid #e3e3ea;border-radius:14px;padding:18px;margin:16px 0}
+.btn{background:#c2185b;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:16px;font-weight:700;cursor:pointer}
+.btn[disabled]{background:#bbb;cursor:not-allowed}
+.row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f0f0f3}
+.who{display:flex;align-items:center;gap:12px}.who img{width:48px;height:48px;border-radius:50%}
+label.f{display:block;font-weight:600;margin:14px 0 6px}
+textarea,select,input[type=file]{width:100%;box-sizing:border-box;font-size:15px;padding:10px;border:1px solid #ccc;border-radius:8px}
+video{width:100%;max-height:420px;border-radius:10px;background:#000;margin-top:10px}
+.note{font-size:14px;color:#555}.err{color:#c62828;font-weight:600}.ok{color:#2e7d32;font-weight:600}
+.hidden{display:none}
+
+.btn.s{padding:7px 12px;font-size:14px}.btn.g{background:#666}
+.item{border-top:1px solid #eee;padding:10px 0}.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;background:#eee;margin-right:6px}
+.pending{background:#fff3cd}.approved{background:#d1ecf1}.done{background:#d4edda}.error{background:#f8d7da}.publishing{background:#e2e3ff}
+input[type=datetime-local],input[type=password],input[type=text]{width:100%;box-sizing:border-box;font-size:15px;padding:10px;border:1px solid #ccc;border-radius:8px}
+</style></head><body>
+<header><img src="upload-3fae9846db6f406d.png" alt="Automatización con J icon"><h1>Panel</h1></header>
+<nav><a href="index.html">Home</a><a href="panel.html">Panel</a><a href="privacy.html">Privacy Policy</a></nav>
+<div id="login" class="card hidden">
+<h2>Enter your panel key</h2>
+<p class="note">This is the ADMIN_KEY you set on your server. It stays on this device.</p>
+<input type="password" id="key" autocomplete="current-password"><p></p>
+<button class="btn" id="keyBtn">Open panel</button><p id="keyMsg" class="note"></p>
+</div>
+<div id="main" class="hidden">
+<div class="card"><h2>Accounts</h2><div id="accounts"></div><div id="fbPick" class="hidden"><label class="f" for="fbPage">Pick the Facebook Page</label><select id="fbPage"></select><p></p><button class="btn s" id="fbSave">Use this Page</button></div><p id="accMsg" class="note"></p></div>
+<div class="card"><h2>Add a video</h2>
+<input type="file" id="video" accept="video/mp4,video/quicktime"><p id="videoMsg" class="note"></p>
+<label class="f" for="title">Title (YouTube)</label><input type="text" id="title" maxlength="100">
+<label class="f" for="desc">Caption / description</label><textarea id="desc" rows="3" maxlength="2200"></textarea>
+<label class="f">Post to</label>
+<div class="row"><span>TikTok</span><input type="checkbox" id="n_tiktok"></div>
+<div class="row"><span>Facebook Page</span><input type="checkbox" id="n_facebook"></div>
+<div class="row"><span>YouTube</span><input type="checkbox" id="n_youtube"></div>
+<div id="ttBox" class="hidden"><label class="f" for="ttPrivacy">Who can view it on TikTok</label>
+<select id="ttPrivacy"><option value="" selected disabled>Select privacy</option><option value="PUBLIC_TO_EVERYONE">Everyone</option><option value="MUTUAL_FOLLOW_FRIENDS">Friends</option><option value="FOLLOWER_OF_CREATOR">Followers</option><option value="SELF_ONLY">Only me</option></select>
+<p class="note">By posting, you agree to TikTok's <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a>.</p></div>
+<div id="ytBox" class="hidden"><label class="f" for="ytPrivacy">YouTube visibility</label>
+<select id="ytPrivacy"><option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option></select>
+<label class="f" for="kids">Made for kids?</label><select id="kids"><option value="false">No</option><option value="true">Yes</option></select></div>
+<label class="f" for="when">Publish at (your time)</label><input type="datetime-local" id="when">
+<p></p><button class="btn" id="addBtn">Add to queue</button><p id="addMsg" class="note"></p>
+</div>
+<div class="card"><h2>Queue</h2><p class="note">Nothing is posted until you press Approve.</p><div id="queue"></div></div>
+<p class="note"><a href="#" id="forget">Forget the panel key on this device</a></p>
+</div>
+<footer>© 2026 Automatización con J · <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></footer>
+<script>const SERVER='https://automatizacion-con-j.onrender.com';
+const FB_APP='4514070968907664', GRAPH='https://graph.facebook.com/v23.0';
+const HERE=location.origin+location.pathname, SITE=location.origin+'/';
+const $=id=>document.getElementById(id);
+const NAMES={tiktok:'TikTok',facebook:'Facebook',youtube:'YouTube'};
+let key=localStorage.getItem('panel_key'), dur=0, gid=null;
+const rnd=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+async function api(path,opt={}){
+  opt.headers=Object.assign({'x-admin-key':key},opt.headers||{});
+  if(opt.json){opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(opt.json);opt.method=opt.method||'POST';}
+  const r=await fetch(SERVER+path,opt);const d=await r.json().catch(()=>({}));
+  if(r.status===401){localStorage.removeItem('panel_key');key=null;show();throw new Error('Wrong panel key.');}
+  if(!r.ok)throw new Error(d.error||('Error '+r.status));return d;
+}
+function show(){$('login').classList.toggle('hidden',!!key);$('main').classList.toggle('hidden',!key);}
+$('keyBtn').onclick=async()=>{key=$('key').value.trim();localStorage.setItem('panel_key',key);$('keyMsg').textContent='Opening... (the server may take a minute to wake up)';
+  try{await api('/sched/accounts');show();start();}catch(e){$('keyMsg').innerHTML='<span class="err">'+e.message+'</span>';}};
+$('forget').onclick=e=>{e.preventDefault();localStorage.removeItem('panel_key');location.reload();};
+async function loadAccounts(){
+  const d=await api('/sched/accounts');gid=d.google_client_id;
+  const have={};(d.accounts||[]).forEach(a=>have[a.network]=a);
+  $('accounts').innerHTML='';
+  ['tiktok','facebook','youtube'].forEach(n=>{
+    const row=document.createElement('div');row.className='row';
+    const a=have[n];
+    row.innerHTML='<span><strong>'+NAMES[n]+'</strong> '+(a?'<span class="ok">connected: '+esc(a.name||'')+'</span>':'<span class="note">not connected</span>')+'</span>';
+    const b=document.createElement('button');b.className='btn s'+(a?' g':'');b.textContent=a?'Reconnect':'Connect';b.onclick=()=>connect(n);row.appendChild(b);
+    $('accounts').appendChild(row);});
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+async function connect(n){
+  if(n==='tiktok'){const d=await (await fetch(SERVER+'/auth/url')).json();sessionStorage.setItem('tt_state',d.state);sessionStorage.setItem('tt_for_panel','1');location.href=d.url;}
+  if(n==='facebook'){const s=rnd();sessionStorage.setItem('fb_state',s);sessionStorage.setItem('fb_for_panel','1');
+    location.href='https://www.facebook.com/v23.0/dialog/oauth?'+new URLSearchParams({client_id:FB_APP,redirect_uri:SITE+'facebook.html',response_type:'token',
+      scope:'pages_show_list,pages_read_engagement,pages_manage_posts,business_management',state:s,auth_type:'rerequest'});}
+  if(n==='youtube'){if(!gid){$('accMsg').innerHTML='<span class="err">Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Render first.</span>';return;}
+    const s=rnd();sessionStorage.setItem('yt_pstate',s);
+    location.href='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:gid,redirect_uri:HERE,response_type:'code',access_type:'offline',prompt:'consent',
+      scope:'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly',state:s});}
+}
+async function finishConnect(){
+  const q=new URLSearchParams(location.search);
+  if(q.get('tt_code')){history.replaceState(null,'',HERE);$('accMsg').textContent='Connecting TikTok...';
+    try{await api('/sched/connect/tiktok',{json:{code:q.get('tt_code')}});$('accMsg').innerHTML='<span class="ok">TikTok connected.</span>';}catch(e){$('accMsg').innerHTML='<span class="err">'+e.message+'</span>';}}
+  if(q.get('code')&&q.get('state')){history.replaceState(null,'',HERE);
+    if(q.get('state')!==sessionStorage.getItem('yt_pstate')){$('accMsg').innerHTML='<span class="err">Sign-in check failed. Try again.</span>';return;}
+    $('accMsg').textContent='Connecting YouTube...';
+    try{await api('/sched/connect/youtube',{json:{code:q.get('code'),redirect_uri:HERE}});$('accMsg').innerHTML='<span class="ok">YouTube connected.</span>';}catch(e){$('accMsg').innerHTML='<span class="err">'+e.message+'</span>';}}
+  if(location.hash==='#fb'&&sessionStorage.getItem('fb_token')){history.replaceState(null,'',HERE);await pickPage();}
+}
+async function pickPage(){
+  const t=sessionStorage.getItem('fb_token');const g=async p=>(await fetch(GRAPH+p+(p.includes('?')?'&':'?')+'access_token='+encodeURIComponent(t))).json();
+  const pages=[],seen={};const add=l=>(l||[]).forEach(p=>{if(!seen[p.id]){seen[p.id]=1;pages.push(p);}});
+  add((await g('/me/accounts?fields=id,name&limit=100')).data);
+  if(!pages.length){const b=await g('/me/businesses?fields=id&limit=50');for(const x of (b.data||[]))for(const k of ['owned_pages','client_pages'])add((await g('/'+x.id+'/'+k+'?fields=id,name&limit=100')).data);}
+  if(!pages.length){$('accMsg').innerHTML='<span class="err">No Pages found. Connect Facebook again and select your Page.</span>';return;}
+  $('fbPage').innerHTML='';pages.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name;$('fbPage').appendChild(o);});
+  $('fbPick').classList.remove('hidden');
+  $('fbSave').onclick=async()=>{$('accMsg').textContent='Connecting Facebook...';
+    try{const d=await api('/sched/connect/facebook',{json:{user_token:t,page_id:$('fbPage').value}});sessionStorage.removeItem('fb_token');
+      $('fbPick').classList.add('hidden');$('accMsg').innerHTML='<span class="ok">Facebook connected: '+esc(d.name||'')+'</span>';loadAccounts();}
+    catch(e){$('accMsg').innerHTML='<span class="err">'+e.message+'</span>';}};
+}
+['tiktok','youtube'].forEach(n=>$('n_'+n).onchange=()=>{$('ttBox').classList.toggle('hidden',!$('n_tiktok').checked);$('ytBox').classList.toggle('hidden',!$('n_youtube').checked);});
+$('video').onchange=()=>{const f=$('video').files[0];dur=0;$('videoMsg').textContent='';if(!f)return;
+  if(f.size>50*1024*1024){$('videoMsg').innerHTML='<span class="err">This video is over 50 MB, the limit of the free storage.</span>';return;}
+  const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{dur=v.duration;$('videoMsg').textContent=Math.round(dur)+' seconds';};v.src=URL.createObjectURL(f);
+  if(!$('title').value)$('title').value=f.name.replace(/\.[^.]+$/,'').slice(0,100);};
+$('addBtn').onclick=async()=>{
+  const f=$('video').files[0];const nets=['tiktok','facebook','youtube'].filter(n=>$('n_'+n).checked);
+  if(!f||!nets.length||!$('when').value){$('addMsg').innerHTML='<span class="err">Pick a video, at least one network and a time.</span>';return;}
+  if(nets.includes('tiktok')&&!$('ttPrivacy').value){$('addMsg').innerHTML='<span class="err">Choose who can view it on TikTok.</span>';return;}
+  const fd=new FormData();fd.append('video',f);fd.append('title',$('title').value);fd.append('description',$('desc').value);fd.append('networks',nets.join(','));
+  fd.append('publish_at',new Date($('when').value).toISOString());fd.append('duration',String(dur||''));fd.append('tiktok_privacy',$('ttPrivacy').value);
+  fd.append('youtube_privacy',$('ytPrivacy').value);fd.append('made_for_kids',$('kids').value);
+  $('addBtn').disabled=true;$('addMsg').textContent='Uploading...';
+  try{await api('/sched/queue',{method:'POST',body:fd});$('addMsg').innerHTML='<span class="ok">Added. Press Approve in the queue when you are ready.</span>';$('video').value='';loadQueue();}
+  catch(e){$('addMsg').innerHTML='<span class="err">'+e.message+'</span>';}
+  $('addBtn').disabled=false;};
+async function loadQueue(){
+  const d=await api('/sched/queue');$('queue').innerHTML=(d.items||[]).length?'':'<p class="note">No videos yet.</p>';
+  (d.items||[]).forEach(it=>{
+    const el=document.createElement('div');el.className='item';
+    const res=Object.entries(it.results||{}).map(([k,v])=>NAMES[k]?NAMES[k]+': '+(v.ok?'posted'+(v.privacy?' ('+v.privacy+')':''):'failed, '+esc(v.error||'')):esc(String(v))).join('<br>');
+    el.innerHTML='<span class="tag '+it.status+'">'+it.status+'</span><strong>'+esc(it.title||it.description||'Video')+'</strong><br><span class="note">'+
+      new Date(it.publish_at).toLocaleString()+' · '+(it.networks||[]).map(n=>NAMES[n]).join(', ')+'</span>'+(res?'<br><span class="note">'+res+'</span>':'');
+    if(['pending','error'].includes(it.status)){const b=document.createElement('button');b.className='btn s';b.textContent=it.status==='error'?'Try again':'Approve';
+      b.onclick=async()=>{b.disabled=true;try{await api('/sched/queue/'+it.id+'/approve',{json:{}});}catch(e){alert(e.message);}loadQueue();};el.appendChild(document.createElement('br'));el.appendChild(b);}
+    if(['pending','approved','error'].includes(it.status)){const c=document.createElement('button');c.className='btn s g';c.style.marginLeft='8px';c.textContent='Cancel';
+      c.onclick=async()=>{if(!confirm('Cancel this video?'))return;try{await api('/sched/queue/'+it.id+'/cancel',{json:{}});}catch(e){alert(e.message);}loadQueue();};
+      if(!el.querySelector('button'))el.appendChild(document.createElement('br'));el.appendChild(c);}
+    $('queue').appendChild(el);});
+}
+async function start(){try{await finishConnect();await loadAccounts();await loadQueue();}catch(e){$('accMsg').innerHTML='<span class="err">'+e.message+'</span>';}}
+show();if(key)start();
+</script></body></html>
