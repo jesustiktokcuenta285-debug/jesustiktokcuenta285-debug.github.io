@@ -16,12 +16,12 @@ video{width:100%;max-height:420px;border-radius:10px;background:#000;margin-top:
 <nav><a href="index.html">Home</a><a href="app.html">TikTok</a><a href="facebook.html">Facebook</a><a href="youtube.html">YouTube</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a></nav>
 <div id="connect" class="card">
 <h2>Connect your YouTube channel</h2>
-<p>Sign in with Google to upload your video to your YouTube channel. We only ask to see your channel name and to upload the videos you choose.</p>
+<p>Sign in with Google to upload your video to your YouTube channel. We only ask for permission to upload the videos you choose. We don't read your channel, videos or comments.</p>
 <button class="btn" id="loginBtn">Continue with Google</button>
 <p id="connectMsg" class="note"></p>
 </div>
 <div id="composer" class="hidden">
-<div class="card"><div class="who"><img id="avatar" alt=""><div><div class="note">Uploading to YouTube as</div><strong id="channel"></strong></div></div></div>
+<div class="card"><div class="note">Signed in with Google</div><strong>Ready to upload to your YouTube channel</strong></div>
 <div class="card">
 <label class="f" for="video">Video</label>
 <input type="file" id="video" accept="video/*">
@@ -44,7 +44,7 @@ video{width:100%;max-height:420px;border-radius:10px;background:#000;margin-top:
 <footer>© 2026 Automatización con J · <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></footer>
 <script>const CLIENT_ID='309091196188-utc29u59lkq3iog82rou2dc26d19qogj.apps.googleusercontent.com';
 const REDIRECT=location.origin+location.pathname;
-const SCOPES='https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly';
+const SCOPES='https://www.googleapis.com/auth/youtube.upload';
 const API='https://www.googleapis.com/youtube/v3';
 const $=id=>document.getElementById(id);
 let videoOk=false;
@@ -65,17 +65,9 @@ $('loginBtn').onclick=()=>{
   location.href='https://accounts.google.com/o/oauth2/v2/auth?'+p.toString();
 };
 $('logout').onclick=e=>{e.preventDefault();sessionStorage.removeItem('yt_token');location.reload();};
-async function loadChannel(){
-  const t=token();if(!t)return;
-  let d;
-  try{const r=await fetch(API+'/channels?part=snippet&mine=true',{headers:{Authorization:'Bearer '+t}});d=await r.json();}
-  catch(e){$('connectMsg').innerHTML='<span class="err">Could not reach YouTube. Please try again.</span>';return;}
-  if(d.error){$('connectMsg').innerHTML='<span class="err">'+(d.error.message||'Please connect again.')+'</span>';sessionStorage.removeItem('yt_token');return;}
-  const c=(d.items||[])[0];
-  if(!c){$('connectMsg').innerHTML='<span class="err">This Google account has no YouTube channel. Create one on YouTube, then connect again.</span>';sessionStorage.removeItem('yt_token');return;}
+function loadChannel(){
+  if(!token())return;
   $('connect').classList.add('hidden');$('composer').classList.remove('hidden');
-  $('channel').textContent=c.snippet.title;
-  const th=c.snippet.thumbnails&&(c.snippet.thumbnails.default||c.snippet.thumbnails.medium);if(th)$('avatar').src=th.url;
 }
 $('video').onchange=()=>{
   const f=$('video').files[0];videoOk=false;$('videoMsg').textContent='';
@@ -107,10 +99,11 @@ $('postBtn').onclick=async()=>{
         if(x.status>=200&&x.status<300)ok(j);else bad(new Error((j.error&&j.error.message)||('Error '+x.status)));};
       x.onerror=()=>bad(new Error('Network error during upload.'));x.send(f);});
     const priv=d.status&&d.status.privacyStatus;
-    $('postMsg').innerHTML='<span class="ok">Uploaded to YouTube.</span> <a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v='+encodeURIComponent(d.id)+'">View it</a>'+
+    $('postMsg').innerHTML='<span class="ok">Uploaded to YouTube'+(d.snippet&&d.snippet.channelTitle?' ('+d.snippet.channelTitle.replace(/[<>&]/g,'')+')':'')+'.</span> <a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v='+encodeURIComponent(d.id)+'">View it</a>'+
       (priv&&priv!==$('privacy').value?'<br><span class="note">YouTube set this video to '+priv+'. Apps waiting for Google\'s review can only upload private videos; you can change it in YouTube Studio.</span>':'')+
       '<br><span class="note">YouTube may take a few minutes to process it.</span>';
-  }catch(e){$('postMsg').innerHTML='<span class="err">'+e.message+'</span>';$('postBtn').disabled=false;}
+  }catch(e){if(/401|invalid credentials|expired/i.test(e.message)){sessionStorage.removeItem('yt_token');e.message='Your Google sign-in expired. Reload the page and press Continue with Google again.';}
+    $('postMsg').innerHTML='<span class="err">'+e.message+'</span>';$('postBtn').disabled=false;}
 };
 readHash();loadChannel();
 </script></body></html>
