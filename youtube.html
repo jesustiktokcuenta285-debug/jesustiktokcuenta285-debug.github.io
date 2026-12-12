@@ -1,0 +1,116 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Automatización con J - YouTube</title><style>body{font-family:system-ui,Segoe UI,Roboto,sans-serif;max-width:760px;margin:0 auto;padding:24px;line-height:1.6;color:#16161d;background:#fafafa}
+header{display:flex;align-items:center;gap:14px}header img{width:64px;height:64px;border-radius:14px}
+nav a{margin-right:16px;font-weight:600;color:#c2185b}h1{margin:0}footer{margin-top:48px;font-size:14px;color:#555}
+.card{background:#fff;border:1px solid #e3e3ea;border-radius:14px;padding:18px;margin:16px 0}
+.btn{background:#ff0000;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:16px;font-weight:700;cursor:pointer}
+.btn[disabled]{background:#bbb;cursor:not-allowed}
+.row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f0f0f3}
+.who{display:flex;align-items:center;gap:12px}.who img{width:48px;height:48px;border-radius:50%}
+label.f{display:block;font-weight:600;margin:14px 0 6px}
+textarea,select,input[type=file]{width:100%;box-sizing:border-box;font-size:15px;padding:10px;border:1px solid #ccc;border-radius:8px}
+video{width:100%;max-height:420px;border-radius:10px;background:#000;margin-top:10px}
+.note{font-size:14px;color:#555}.err{color:#c62828;font-weight:600}.ok{color:#2e7d32;font-weight:600}
+.hidden{display:none}
+</style></head><body>
+<header><img src="upload-3fae9846db6f406d.png" alt="Automatización con J icon"><h1>Automatización con J</h1></header>
+<nav><a href="index.html">Home</a><a href="app.html">TikTok</a><a href="facebook.html">Facebook</a><a href="youtube.html">YouTube</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a></nav>
+<div id="connect" class="card">
+<h2>Connect your YouTube channel</h2>
+<p>Sign in with Google to upload your video to your YouTube channel. We only ask to see your channel name and to upload the videos you choose.</p>
+<button class="btn" id="loginBtn">Continue with Google</button>
+<p id="connectMsg" class="note"></p>
+</div>
+<div id="composer" class="hidden">
+<div class="card"><div class="who"><img id="avatar" alt=""><div><div class="note">Uploading to YouTube as</div><strong id="channel"></strong></div></div></div>
+<div class="card">
+<label class="f" for="video">Video</label>
+<input type="file" id="video" accept="video/*">
+<video id="preview" controls class="hidden"></video>
+<p id="videoMsg" class="note"></p>
+<label class="f" for="title">Title</label>
+<textarea id="title" rows="2" maxlength="100" placeholder="Video title (up to 100 characters)"></textarea>
+<label class="f" for="desc">Description</label>
+<textarea id="desc" rows="4" maxlength="5000" placeholder="Description and hashtags. Vertical videos up to 3 minutes become Shorts."></textarea>
+<label class="f" for="privacy">Visibility</label>
+<select id="privacy"><option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option></select>
+<label class="f" for="kids">Is this video made for kids?</label>
+<select id="kids"><option value="" selected disabled>Choose one (required by YouTube)</option><option value="no">No, it's not made for kids</option><option value="yes">Yes, it's made for kids</option></select>
+<p class="note">By uploading, you agree to the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a>.</p>
+<button class="btn" id="postBtn" disabled>Upload to YouTube</button>
+<p id="postMsg" class="note"></p>
+</div>
+<p class="note"><a href="#" id="logout">Disconnect YouTube</a></p>
+</div>
+<footer>© 2026 Automatización con J · <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></footer>
+<script>const CLIENT_ID='';
+const REDIRECT=location.origin+location.pathname;
+const SCOPES='https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly';
+const API='https://www.googleapis.com/youtube/v3';
+const $=id=>document.getElementById(id);
+let videoOk=false;
+function token(){return sessionStorage.getItem('yt_token');}
+function readHash(){
+  if(!location.hash)return;
+  const h=new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null,'',REDIRECT);
+  if(h.get('error')){$('connectMsg').innerHTML='<span class="err">Google sign-in was cancelled.</span>';return;}
+  if(h.get('state')!==sessionStorage.getItem('yt_state')){$('connectMsg').innerHTML='<span class="err">Sign-in check failed. Please try again.</span>';return;}
+  if(h.get('access_token'))sessionStorage.setItem('yt_token',h.get('access_token'));
+}
+$('loginBtn').onclick=()=>{
+  if(!CLIENT_ID){$('connectMsg').innerHTML='<span class="err">YouTube is not set up yet.</span>';return;}
+  const state=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+  sessionStorage.setItem('yt_state',state);
+  const p=new URLSearchParams({client_id:CLIENT_ID,redirect_uri:REDIRECT,response_type:'token',scope:SCOPES,state,include_granted_scopes:'true',prompt:'consent'});
+  location.href='https://accounts.google.com/o/oauth2/v2/auth?'+p.toString();
+};
+$('logout').onclick=e=>{e.preventDefault();sessionStorage.removeItem('yt_token');location.reload();};
+async function loadChannel(){
+  const t=token();if(!t)return;
+  let d;
+  try{const r=await fetch(API+'/channels?part=snippet&mine=true',{headers:{Authorization:'Bearer '+t}});d=await r.json();}
+  catch(e){$('connectMsg').innerHTML='<span class="err">Could not reach YouTube. Please try again.</span>';return;}
+  if(d.error){$('connectMsg').innerHTML='<span class="err">'+(d.error.message||'Please connect again.')+'</span>';sessionStorage.removeItem('yt_token');return;}
+  const c=(d.items||[])[0];
+  if(!c){$('connectMsg').innerHTML='<span class="err">This Google account has no YouTube channel. Create one on YouTube, then connect again.</span>';sessionStorage.removeItem('yt_token');return;}
+  $('connect').classList.add('hidden');$('composer').classList.remove('hidden');
+  $('channel').textContent=c.snippet.title;
+  const th=c.snippet.thumbnails&&(c.snippet.thumbnails.default||c.snippet.thumbnails.medium);if(th)$('avatar').src=th.url;
+}
+$('video').onchange=()=>{
+  const f=$('video').files[0];videoOk=false;$('videoMsg').textContent='';
+  if(!f){$('preview').classList.add('hidden');return check();}
+  const v=$('preview');v.src=URL.createObjectURL(f);v.classList.remove('hidden');
+  v.onloadedmetadata=()=>{videoOk=true;const s=Math.round(v.duration);
+    $('videoMsg').textContent=s+' seconds'+(v.videoHeight>=v.videoWidth&&s<=180?' (will show as a Short)':'');
+    if(!$('title').value)$('title').value=f.name.replace(/\.[^.]+$/,'').slice(0,100);
+    check();};
+};
+['title','kids'].forEach(id=>$(id).oninput=$(id).onchange=check);
+function check(){$('postBtn').disabled=!(videoOk&&$('title').value.trim()&&$('kids').value);}
+$('postBtn').onclick=async()=>{
+  const f=$('video').files[0], t=token();
+  const meta={snippet:{title:$('title').value.trim(),description:$('desc').value,categoryId:'22'},
+    status:{privacyStatus:$('privacy').value,selfDeclaredMadeForKids:$('kids').value==='yes'}};
+  $('postBtn').disabled=true;$('postMsg').textContent='Starting upload...';
+  try{
+    const s=await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',{
+      method:'POST',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json; charset=UTF-8',
+      'X-Upload-Content-Length':String(f.size),'X-Upload-Content-Type':f.type||'video/mp4'},body:JSON.stringify(meta)});
+    if(!s.ok){const e=await s.json().catch(()=>({}));throw new Error((e.error&&e.error.message)||('Error '+s.status));}
+    const url=s.headers.get('Location');
+    if(!url)throw new Error('YouTube did not return an upload address.');
+    const d=await new Promise((ok,bad)=>{
+      const x=new XMLHttpRequest();x.open('PUT',url);x.setRequestHeader('Content-Type',f.type||'video/mp4');
+      x.upload.onprogress=ev=>{if(ev.lengthComputable)$('postMsg').textContent='Uploading... '+Math.round(ev.loaded/ev.total*100)+'%';};
+      x.onload=()=>{let j={};try{j=JSON.parse(x.responseText);}catch(e){}
+        if(x.status>=200&&x.status<300)ok(j);else bad(new Error((j.error&&j.error.message)||('Error '+x.status)));};
+      x.onerror=()=>bad(new Error('Network error during upload.'));x.send(f);});
+    const priv=d.status&&d.status.privacyStatus;
+    $('postMsg').innerHTML='<span class="ok">Uploaded to YouTube.</span> <a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v='+encodeURIComponent(d.id)+'">View it</a>'+
+      (priv&&priv!==$('privacy').value?'<br><span class="note">YouTube set this video to '+priv+'. Apps waiting for Google\'s review can only upload private videos; you can change it in YouTube Studio.</span>':'')+
+      '<br><span class="note">YouTube may take a few minutes to process it.</span>';
+  }catch(e){$('postMsg').innerHTML='<span class="err">'+e.message+'</span>';$('postBtn').disabled=false;}
+};
+readHash();loadChannel();
+</script></body></html>
