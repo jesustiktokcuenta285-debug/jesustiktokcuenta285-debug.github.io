@@ -108,6 +108,13 @@ function check(){
   const on=$('disclose').checked, okDisc=!on||$('yourBrand').checked||$('branded').checked;
   $('postBtn').disabled=!(videoOk&&$('privacy').value&&okDisc);
 }
+function postError(d){
+  const e=d.error||{};const code=e.code||(typeof e==='string'?e:'');
+  if(code==='unaudited_client_can_only_post_to_private_accounts')return 'While this app is being reviewed, TikTok only lets it post to private accounts. Set your TikTok account to Private (Settings and privacy > Privacy > Private account), then try again.';
+  if(code==='spam_risk_too_many_posts')return 'TikTok says this account has reached its daily posting limit. Please try again tomorrow.';
+  if(code==='privacy_level_option_mismatch')return 'This privacy option is not available for your account. Please pick another one.';
+  return (e.message||code||'Upload failed')+(code&&e.message?' ('+code+')':'');
+}
 $('postBtn').onclick=async()=>{
   const fd=new FormData();
   fd.append('video',$('video').files[0]);
@@ -123,7 +130,7 @@ $('postBtn').onclick=async()=>{
   try{
     const r=await fetch(SERVER+'/publish',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd});
     const d=await r.json();
-    if(!d.publish_id){$('postMsg').innerHTML='<span class="err">'+((d.error&&(d.error.message||d.error))||'Upload failed')+'</span>';$('postBtn').disabled=false;return;}
+    if(!d.publish_id){$('postMsg').innerHTML='<span class="err">'+postError(d)+'</span>';$('postBtn').disabled=false;return;}
     $('postMsg').textContent='Uploaded. TikTok is processing your video; it may take a few minutes to appear on your profile.';
     poll(d.publish_id,0);
   }catch(e){$('postMsg').innerHTML='<span class="err">Upload failed. Please try again.</span>';$('postBtn').disabled=false;}
