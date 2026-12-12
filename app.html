@@ -1,0 +1,142 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Automatización con J - App</title><style>body{font-family:system-ui,Segoe UI,Roboto,sans-serif;max-width:760px;margin:0 auto;padding:24px;line-height:1.6;color:#16161d;background:#fafafa}
+header{display:flex;align-items:center;gap:14px}header img{width:64px;height:64px;border-radius:14px}
+nav a{margin-right:16px;font-weight:600;color:#c2185b}h1{margin:0}footer{margin-top:48px;font-size:14px;color:#555}
+.card{background:#fff;border:1px solid #e3e3ea;border-radius:14px;padding:18px;margin:16px 0}
+.btn{background:#fe2c55;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:16px;font-weight:700;cursor:pointer}
+.btn[disabled]{background:#bbb;cursor:not-allowed}
+.row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f0f0f3}
+.who{display:flex;align-items:center;gap:12px}.who img{width:48px;height:48px;border-radius:50%}
+label.f{display:block;font-weight:600;margin:14px 0 6px}
+textarea,select,input[type=file]{width:100%;box-sizing:border-box;font-size:15px;padding:10px;border:1px solid #ccc;border-radius:8px}
+video{width:100%;max-height:420px;border-radius:10px;background:#000;margin-top:10px}
+.note{font-size:14px;color:#555}.err{color:#c62828;font-weight:600}.ok{color:#2e7d32;font-weight:600}
+.hidden{display:none}
+</style></head><body>
+<header><img src="upload-3fae9846db6f406d.png" alt="Automatización con J icon"><h1>Automatización con J</h1></header>
+<nav><a href="index.html">Home</a><a href="app.html">Open the app</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a></nav>
+<div id="connect" class="card">
+<h2>Connect your TikTok account</h2>
+<p>Log in with TikTok to post your video. We only ask for permission to read your basic profile and to publish the videos you choose.</p>
+<button class="btn" id="loginBtn">Continue with TikTok</button>
+<p id="connectMsg" class="note"></p>
+</div>
+<div id="composer" class="hidden">
+<div class="card"><div class="who"><img id="avatar" alt=""><div><div class="note">Posting to TikTok as</div><strong id="nickname"></strong></div></div></div>
+<div class="card">
+<label class="f" for="video">Video</label>
+<input type="file" id="video" accept="video/mp4,video/quicktime,video/webm">
+<video id="preview" controls class="hidden"></video>
+<p id="videoMsg" class="note"></p>
+<label class="f" for="title">Caption</label>
+<textarea id="title" rows="3" maxlength="2200" placeholder="Write your caption and hashtags"></textarea>
+<label class="f" for="privacy">Who can view this video</label>
+<select id="privacy"><option value="" selected disabled>Select privacy</option></select>
+<label class="f">Allow users to</label>
+<div class="row"><span>Comment</span><input type="checkbox" id="allowComment"></div>
+<div class="row"><span>Duet</span><input type="checkbox" id="allowDuet"></div>
+<div class="row"><span>Stitch</span><input type="checkbox" id="allowStitch"></div>
+<label class="f">Content disclosure</label>
+<div class="row"><span>Disclose video content</span><input type="checkbox" id="disclose"></div>
+<div id="discloseBox" class="hidden">
+<p class="note">Turn on to disclose that this video promotes goods or services in exchange for something of value. Your video could promote yourself, a third party, or both.</p>
+<div class="row"><span>Your brand <span class="note">(you are promoting yourself or your own business)</span></span><input type="checkbox" id="yourBrand"></div>
+<div class="row"><span>Branded content <span class="note">(you are promoting another brand or a third party)</span></span><input type="checkbox" id="branded"></div>
+<p id="discloseMsg" class="note"></p>
+</div>
+<p id="consent" class="note">By posting, you agree to TikTok's <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a>.</p>
+<button class="btn" id="postBtn" disabled>Post to TikTok</button>
+<p id="postMsg" class="note"></p>
+</div>
+<p class="note"><a href="#" id="logout">Disconnect TikTok</a></p>
+</div>
+<footer>© 2026 Automatización con J · <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></footer>
+<script>const SERVER='https://automatizacion-con-j.onrender.com';
+const $=id=>document.getElementById(id);
+let token=sessionStorage.getItem('tt_token'), creator=null, videoOk=false;
+const MUC='<a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a>';
+const BCP='<a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noopener">Branded Content Policy</a>';
+$('loginBtn').onclick=async()=>{
+  $('connectMsg').textContent='Opening TikTok...';
+  try{const r=await fetch(SERVER+'/auth/url');const d=await r.json();
+    sessionStorage.setItem('tt_state',d.state);location.href=d.url;}
+  catch(e){$('connectMsg').textContent='The server is waking up. Please try again in a few seconds.';}
+};
+$('logout').onclick=e=>{e.preventDefault();sessionStorage.clear();location.reload();};
+async function loadCreator(){
+  let d;
+  try{const r=await fetch(SERVER+'/creator-info',{method:'POST',headers:{Authorization:'Bearer '+token}});d=await r.json();}
+  catch(e){$('connectMsg').textContent='The server is waking up. Please reload in a few seconds.';return;}
+  if(!d.data||(d.error&&d.error.code&&d.error.code!=='ok')){
+    $('connectMsg').innerHTML='<span class="err">'+((d.error&&d.error.message)||'Could not read your TikTok account. Please connect again.')+'</span>';
+    sessionStorage.removeItem('tt_token');return;}
+  creator=d.data;
+  $('connect').classList.add('hidden');$('composer').classList.remove('hidden');
+  $('nickname').textContent=creator.creator_nickname||creator.creator_username;
+  if(creator.creator_avatar_url)$('avatar').src=creator.creator_avatar_url;
+  const names={PUBLIC_TO_EVERYONE:'Everyone',MUTUAL_FOLLOW_FRIENDS:'Friends',FOLLOWER_OF_CREATOR:'Followers',SELF_ONLY:'Only me'};
+  (creator.privacy_level_options||[]).forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=names[p]||p;$('privacy').appendChild(o);});
+  [['allowComment','comment_disabled'],['allowDuet','duet_disabled'],['allowStitch','stitch_disabled']].forEach(([id,k])=>{
+    if(creator[k]){$(id).disabled=true;$(id).parentElement.title='Turned off in your TikTok settings';}});
+  check();
+}
+$('video').onchange=()=>{
+  const f=$('video').files[0];videoOk=false;$('videoMsg').textContent='';
+  if(!f){$('preview').classList.add('hidden');return check();}
+  const v=$('preview');v.src=URL.createObjectURL(f);v.classList.remove('hidden');
+  v.onloadedmetadata=()=>{
+    const max=creator.max_video_post_duration_sec||600;
+    if(v.duration>max){$('videoMsg').innerHTML='<span class="err">This video is longer than the '+max+' seconds your account can post.</span>';}
+    else{videoOk=true;$('videoMsg').textContent=Math.round(v.duration)+' seconds';}
+    check();};
+};
+function updateDisclosure(){
+  const on=$('disclose').checked;$('discloseBox').classList.toggle('hidden',!on);
+  const yb=$('yourBrand').checked, bc=$('branded').checked;
+  const self=$('privacy').querySelector('option[value=SELF_ONLY]');
+  if(self){self.disabled=on&&bc;if(on&&bc&&$('privacy').value==='SELF_ONLY')$('privacy').value='';}
+  let msg='';
+  if(on&&!yb&&!bc)msg='You need to indicate if your content promotes yourself, a third party, or both.';
+  else if(on&&bc)msg='Your video will be labeled as "Paid partnership". Branded content visibility cannot be set to private.';
+  else if(on&&yb)msg='Your video will be labeled as "Promotional content".';
+  $('discloseMsg').textContent=msg;
+  $('consent').innerHTML='By posting, you agree to TikTok\'s '+(on&&bc?BCP+' and ':'')+MUC+'.';
+  check();
+}
+['disclose','yourBrand','branded'].forEach(id=>$(id).onchange=updateDisclosure);
+$('privacy').onchange=check;
+function check(){
+  const on=$('disclose').checked, okDisc=!on||$('yourBrand').checked||$('branded').checked;
+  $('postBtn').disabled=!(videoOk&&$('privacy').value&&okDisc);
+}
+$('postBtn').onclick=async()=>{
+  const fd=new FormData();
+  fd.append('video',$('video').files[0]);
+  fd.append('title',$('title').value);
+  fd.append('privacy_level',$('privacy').value);
+  fd.append('disable_comment',String(!$('allowComment').checked));
+  fd.append('disable_duet',String(!$('allowDuet').checked));
+  fd.append('disable_stitch',String(!$('allowStitch').checked));
+  const on=$('disclose').checked;
+  fd.append('brand_organic_toggle',String(on&&$('yourBrand').checked));
+  fd.append('brand_content_toggle',String(on&&$('branded').checked));
+  $('postBtn').disabled=true;$('postMsg').textContent='Uploading your video to TikTok...';
+  try{
+    const r=await fetch(SERVER+'/publish',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd});
+    const d=await r.json();
+    if(!d.publish_id){$('postMsg').innerHTML='<span class="err">'+((d.error&&(d.error.message||d.error))||'Upload failed')+'</span>';$('postBtn').disabled=false;return;}
+    $('postMsg').textContent='Uploaded. TikTok is processing your video; it may take a few minutes to appear on your profile.';
+    poll(d.publish_id,0);
+  }catch(e){$('postMsg').innerHTML='<span class="err">Upload failed. Please try again.</span>';$('postBtn').disabled=false;}
+};
+async function poll(id,n){
+  if(n>30)return;
+  try{
+    const r=await fetch(SERVER+'/status',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({publish_id:id})});
+    const d=await r.json();const s=d.data&&d.data.status;
+    if(s==='PUBLISH_COMPLETE'){$('postMsg').innerHTML='<span class="ok">Posted to TikTok.</span>';return;}
+    if(s==='FAILED'){$('postMsg').innerHTML='<span class="err">TikTok could not post this video: '+(d.data.fail_reason||'unknown reason')+'</span>';$('postBtn').disabled=false;return;}
+  }catch(e){}
+  setTimeout(()=>poll(id,n+1),5000);
+}
+if(token)loadCreator();
+</script></body></html>
