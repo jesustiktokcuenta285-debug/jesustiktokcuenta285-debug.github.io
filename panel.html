@@ -86,7 +86,7 @@ async function connect(n){
   if(n==='youtube'){if(!gid){$('accMsg').innerHTML='<span class="err">Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Render first.</span>';return;}
     const s=rnd();sessionStorage.setItem('yt_pstate',s);
     location.href='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:gid,redirect_uri:HERE,response_type:'code',access_type:'offline',prompt:'consent',
-      scope:'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly',state:s});}
+      scope:'https://www.googleapis.com/auth/youtube.upload',state:s});}
 }
 async function finishConnect(){
   const q=new URLSearchParams(location.search);
