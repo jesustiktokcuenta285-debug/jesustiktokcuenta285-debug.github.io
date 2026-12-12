@@ -1,0 +1,118 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Automatización con J - Facebook</title><style>body{font-family:system-ui,Segoe UI,Roboto,sans-serif;max-width:760px;margin:0 auto;padding:24px;line-height:1.6;color:#16161d;background:#fafafa}
+header{display:flex;align-items:center;gap:14px}header img{width:64px;height:64px;border-radius:14px}
+nav a{margin-right:16px;font-weight:600;color:#c2185b}h1{margin:0}footer{margin-top:48px;font-size:14px;color:#555}
+.card{background:#fff;border:1px solid #e3e3ea;border-radius:14px;padding:18px;margin:16px 0}
+.btn{background:#1877f2;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:16px;font-weight:700;cursor:pointer}
+.btn[disabled]{background:#bbb;cursor:not-allowed}
+.row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f0f0f3}
+.who{display:flex;align-items:center;gap:12px}.who img{width:48px;height:48px;border-radius:50%}
+label.f{display:block;font-weight:600;margin:14px 0 6px}
+textarea,select,input[type=file]{width:100%;box-sizing:border-box;font-size:15px;padding:10px;border:1px solid #ccc;border-radius:8px}
+video{width:100%;max-height:420px;border-radius:10px;background:#000;margin-top:10px}
+.note{font-size:14px;color:#555}.err{color:#c62828;font-weight:600}.ok{color:#2e7d32;font-weight:600}
+.hidden{display:none}
+</style></head><body>
+<header><img src="upload-3fae9846db6f406d.png" alt="Automatización con J icon"><h1>Automatización con J</h1></header>
+<nav><a href="index.html">Home</a><a href="app.html">TikTok</a><a href="facebook.html">Facebook</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a></nav>
+<div id="connect" class="card">
+<h2>Connect your Facebook Page</h2>
+<p>Log in with Facebook to post your video to a Page you manage. We only ask to see your Pages and to publish the videos you choose.</p>
+<button class="btn" id="loginBtn">Continue with Facebook</button>
+<p id="connectMsg" class="note"></p>
+</div>
+<div id="composer" class="hidden">
+<div class="card">
+<label class="f" for="page">Post to this Page</label>
+<select id="page"></select>
+</div>
+<div class="card">
+<label class="f" for="video">Video</label>
+<input type="file" id="video" accept="video/mp4,video/quicktime">
+<video id="preview" controls class="hidden"></video>
+<p id="videoMsg" class="note"></p>
+<label class="f" for="kind">Post as</label>
+<select id="kind"><option value="reel">Reel (3 to 90 seconds, vertical)</option><option value="video">Regular video</option></select>
+<label class="f" for="desc">Description</label>
+<textarea id="desc" rows="3" maxlength="2200" placeholder="Write your description and hashtags"></textarea>
+<p class="note">The video goes public on the Page you picked as soon as you press Post.</p>
+<button class="btn" id="postBtn" disabled>Post to Facebook</button>
+<p id="postMsg" class="note"></p>
+</div>
+<p class="note"><a href="#" id="logout">Disconnect Facebook</a></p>
+</div>
+<footer>© 2026 Automatización con J · <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></footer>
+<script>const SERVER='https://automatizacion-con-j.onrender.com';
+const APP_ID='4514070968907664';
+const GRAPH='https://graph.facebook.com/v23.0';
+const REDIRECT=location.origin+location.pathname;
+const SCOPES='pages_show_list,pages_read_engagement,pages_manage_posts';
+const $=id=>document.getElementById(id);
+let pages=[], videoOk=false, dur=0;
+function readHash(){
+  if(!location.hash)return;
+  const h=new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null,'',REDIRECT);
+  if(h.get('error')||h.get('error_reason')){$('connectMsg').innerHTML='<span class="err">Facebook login was cancelled.</span>';return;}
+  if(h.get('state')!==sessionStorage.getItem('fb_state')){$('connectMsg').innerHTML='<span class="err">Login check failed. Please try again.</span>';return;}
+  if(h.get('access_token'))sessionStorage.setItem('fb_token',h.get('access_token'));
+}
+$('loginBtn').onclick=()=>{
+  const state=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+  sessionStorage.setItem('fb_state',state);
+  const p=new URLSearchParams({client_id:APP_ID,redirect_uri:REDIRECT,response_type:'token',scope:SCOPES,state});
+  location.href='https://www.facebook.com/v23.0/dialog/oauth?'+p.toString();
+};
+$('logout').onclick=e=>{e.preventDefault();sessionStorage.removeItem('fb_token');location.reload();};
+async function loadPages(){
+  const t=sessionStorage.getItem('fb_token');if(!t)return;
+  let d;
+  try{const r=await fetch(GRAPH+'/me/accounts?fields=id,name,access_token,tasks&limit=100&access_token='+encodeURIComponent(t));d=await r.json();}
+  catch(e){$('connectMsg').innerHTML='<span class="err">Could not reach Facebook. Please try again.</span>';return;}
+  if(d.error){$('connectMsg').innerHTML='<span class="err">'+(d.error.message||'Please connect again.')+'</span>';sessionStorage.removeItem('fb_token');return;}
+  pages=(d.data||[]);
+  if(!pages.length){$('connectMsg').innerHTML='<span class="err">No Pages found. Make sure you picked your Page when Facebook asked which Pages to share.</span>';return;}
+  $('connect').classList.add('hidden');$('composer').classList.remove('hidden');
+  pages.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=p.name;$('page').appendChild(o);});
+}
+$('video').onchange=()=>{
+  const f=$('video').files[0];videoOk=false;$('videoMsg').textContent='';
+  if(!f){$('preview').classList.add('hidden');return check();}
+  const v=$('preview');v.src=URL.createObjectURL(f);v.classList.remove('hidden');
+  v.onloadedmetadata=()=>{dur=v.duration;videoOk=true;$('videoMsg').textContent=Math.round(dur)+' seconds';check();};
+};
+$('kind').onchange=check;
+function check(){
+  let ok=videoOk;
+  if(ok&&$('kind').value==='reel'&&(dur<3||dur>90)){ok=false;$('videoMsg').innerHTML='<span class="err">Reels must be 3 to 90 seconds. Pick "Regular video" for this one.</span>';}
+  else if(videoOk)$('videoMsg').textContent=Math.round(dur)+' seconds';
+  $('postBtn').disabled=!ok;
+}
+$('postBtn').onclick=async()=>{
+  const p=pages[$('page').value];
+  const fd=new FormData();
+  fd.append('video',$('video').files[0]);
+  fd.append('page_id',p.id);
+  fd.append('kind',$('kind').value);
+  fd.append('description',$('desc').value);
+  $('postBtn').disabled=true;$('postMsg').textContent='Uploading your video to Facebook...';
+  try{
+    const r=await fetch(SERVER+'/fb/publish',{method:'POST',headers:{Authorization:'Bearer '+p.access_token},body:fd});
+    const d=await r.json();
+    if(!d.video_id){$('postMsg').innerHTML='<span class="err">'+((d.error&&d.error.message)||'Upload failed')+'</span>';$('postBtn').disabled=false;return;}
+    $('postMsg').textContent='Uploaded. Facebook is processing your video; it may take a few minutes to appear on your Page.';
+    poll(d.video_id,p.access_token,0);
+  }catch(e){$('postMsg').innerHTML='<span class="err">Upload failed. The server may be waking up; please try again in a few seconds.</span>';$('postBtn').disabled=false;}
+};
+async function poll(id,t,n){
+  if(n>40)return;
+  try{
+    const r=await fetch(SERVER+'/fb/status',{method:'POST',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({video_id:id})});
+    const d=await r.json();const s=d.status&&d.status.video_status;
+    if(s==='ready'||(d.status&&d.status.publishing_phase&&d.status.publishing_phase.status==='complete')){
+      $('postMsg').innerHTML='<span class="ok">Posted to Facebook.</span>'+(d.permalink_url?' <a target="_blank" rel="noopener" href="https://www.facebook.com'+String(d.permalink_url).replace(/^https?:\/\/[^/]+/,'')+'">View it</a>':'');return;}
+    if(s==='error'){$('postMsg').innerHTML='<span class="err">Facebook could not process this video.</span>';$('postBtn').disabled=false;return;}
+  }catch(e){}
+  setTimeout(()=>poll(id,t,n+1),5000);
+}
+readHash();loadPages();
+</script></body></html>
