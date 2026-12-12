@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connecting - Automatización con J</title><style>body{font-family:system-ui,Segoe UI,Roboto,sans-serif;max-width:760px;margin:0 auto;padding:24px;line-height:1.6;color:#16161d;background:#fafafa}
+header{display:flex;align-items:center;gap:14px}header img{width:64px;height:64px;border-radius:14px}
+nav a{margin-right:16px;font-weight:600;color:#c2185b}h1{margin:0}footer{margin-top:48px;font-size:14px;color:#555}
+.card{background:#fff;border:1px solid #e3e3ea;border-radius:14px;padding:18px;margin:16px 0}
+.note{font-size:14px;color:#555}
+</style></head><body>
+<header><img src="upload-3fae9846db6f406d.png" alt="Automatización con J icon"><h1>Automatización con J</h1></header>
+<nav><a href="index.html">Home</a><a href="app.html">Open the app</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a></nav>
+<div class="card"><h2>Connecting your TikTok account...</h2><p id="msg" class="note">Please wait.</p></div>
+<footer>© 2026 Automatización con J · <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></footer>
+<script>const SERVER='https://automatizacion-con-j.onrender.com';
+(async()=>{
+  const q=new URLSearchParams(location.search), m=document.getElementById('msg');
+  if(q.get('error')){m.textContent='TikTok login was cancelled.';return;}
+  if(!q.get('code')||q.get('state')!==sessionStorage.getItem('tt_state')){m.textContent='Something went wrong. Please try again from the app page.';return;}
+  try{
+    const r=await fetch(SERVER+'/auth/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:q.get('code')})});
+    const d=await r.json();
+    if(!d.access_token){m.textContent='Could not connect: '+(d.error||'unknown error');return;}
+    sessionStorage.setItem('tt_token',d.access_token);sessionStorage.removeItem('tt_state');
+    location.replace('app.html');
+  }catch(e){m.textContent='The server is waking up. Please try again in a few seconds.';}
+})();
+</script></body></html>
